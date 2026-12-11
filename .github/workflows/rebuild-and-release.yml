@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       release-required: ${{ steps.changes.outputs.release-required }}
     steps:
@@ -85,7 +85,7 @@ jobs:
     needs: [validate, build]
     if: needs.validate.outputs.release-required == 'true'
     permissions: {}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment:
       name: build-release
       deployment: false
