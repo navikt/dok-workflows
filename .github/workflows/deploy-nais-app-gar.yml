@@ -18,7 +18,7 @@ on:
 jobs:
   deploy-nais-app-gar:
     name: Deploy to ${{ inputs.nav-environment }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
