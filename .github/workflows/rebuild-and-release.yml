@@ -6,9 +6,7 @@ on:
       platform:
         required: false
         type: string
-      nav-cluster:
-        required: false
-        type: string
+        default: fss
       deploy-to-dev:
         required: false
         type: boolean
@@ -28,8 +26,6 @@ jobs:
     runs-on: ubuntu-26.04
     outputs:
       release-required: ${{ steps.changes.outputs.release-required }}
-      prod-cluster: ${{ fromJSON(steps.clusters.outputs.names || '{}').prod }}
-      dev-cluster: ${{ fromJSON(steps.clusters.outputs.names || '{}').dev }}
     steps:
       - name: Require dispatch from default branch
         env:
@@ -39,20 +35,6 @@ jobs:
             echo "::error::This workflow must be dispatched from the default branch"
             exit 1
           fi
-
-      - name: Resolve NAIS clusters
-        id: clusters
-        env:
-          PLATFORM: ${{ inputs.platform }}
-          CLUSTER: ${{ inputs.nav-cluster }}
-        run: |
-          if [[ -n "$PLATFORM" ]]; then
-            prod_cluster="prod-$PLATFORM"
-          else
-            prod_cluster="${CLUSTER:-prod-fss}"
-          fi
-          names=$(jq -cn --arg prod "$prod_cluster" --arg dev "dev-${prod_cluster#prod-}" '{prod: $prod, dev: $dev}')
-          printf 'names=%s\n' "$names" >> "$GITHUB_OUTPUT"
 
       - name: Find latest release
         id: last-release
@@ -82,7 +64,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.last-release.outputs.tag }}
           RELEASE_SHA: ${{ steps.last-release.outputs.sha }}
-          NAV_CLUSTER: ${{ fromJSON(steps.clusters.outputs.names).prod }}
+          NAV_CLUSTER: ${{ format('prod-{0}', inputs.platform) }}
         run: |
           release_required=true
           if [[ "$RELEASE_SHA" == "$GITHUB_SHA" ]]; then
@@ -113,7 +95,7 @@ jobs:
     secrets: inherit
     with:
       image: ${{ needs.build.outputs.image }}
-      nav-cluster: ${{ needs.validate.outputs.dev-cluster }}
+      nav-cluster: ${{ format('dev-{0}', inputs.platform) }}
 
   release:
     needs: [validate, build]
@@ -160,6 +142,7 @@ jobs:
           printf '## Published release\n\n%s\n\n%s\n' "$RELEASE_URL" "$RELEASE_NOTES" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
+    name: Deploy to prod
     needs: [validate, build]
     if: needs.validate.outputs.release-required == 'false'
     permissions:
@@ -168,6 +151,6 @@ jobs:
     uses: navikt/dok-workflows/.github/workflows/deploy-nais-app-gar.yml@main
     with:
       image: ${{ needs.build.outputs.image }}
-      nav-cluster: ${{ needs.validate.outputs.prod-cluster }}
+      nav-cluster: ${{ format('prod-{0}', inputs.platform) }}
       nav-environment: p
       checkout-ref: ${{ github.sha }}
