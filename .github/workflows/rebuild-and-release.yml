@@ -10,7 +10,7 @@ on:
       deploy-to-dev:
         required: false
         type: boolean
-        default: false
+        default: true
       setup-latest-nodejs:
         required: false
         type: boolean
